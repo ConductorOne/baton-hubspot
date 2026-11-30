@@ -8,7 +8,7 @@ var (
 	TokenField = field.StringField(
 		"token",
 		field.WithDisplayName("Access Token"),
-		field.WithDescription("The HubSpot personal access token used to connect to the HubSpot API. ($BATON_TOKEN)"),
+		field.WithDescription("The HubSpot service key (or legacy private app access token) used to connect to the HubSpot API. ($BATON_TOKEN)"),
 		field.WithRequired(true),
 		field.WithIsSecret(true),
 	)
