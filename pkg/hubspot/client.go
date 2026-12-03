@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
@@ -38,6 +39,14 @@ func (c *Client) teamsURL() string {
 
 func (c *Client) rolesURL() string {
 	return c.baseURL.JoinPath("settings/users/2026-03/roles").String()
+}
+
+func (c *Client) teamMembersURL(teamID string) string {
+	return c.baseURL.JoinPath("settings/teams/2026-09", teamID, "members").String()
+}
+
+func (c *Client) teamMemberURL(teamID, userID string) string {
+	return c.baseURL.JoinPath("settings/teams/2026-09", teamID, "members", userID).String()
 }
 
 func (c *Client) accountURL() string {
@@ -236,6 +245,39 @@ func (c *Client) UpdateUser(ctx context.Context, userId string, payload *UpdateU
 	return annos, nil
 }
 
+// TeamMemberType is the kind of team membership in the HubSpot Teams API.
+type TeamMemberType string
+
+const (
+	// TeamMemberTypePrimary is a user's primary team ("DEFAULT" in the Teams API).
+	TeamMemberTypePrimary TeamMemberType = "DEFAULT"
+	// TeamMemberTypeSecondary is one of a user's secondary teams ("EXTRA" in the Teams API).
+	TeamMemberTypeSecondary TeamMemberType = "EXTRA"
+)
+
+type addTeamMemberPayload struct {
+	UserID string         `json:"userId"`
+	Type   TeamMemberType `json:"type"`
+}
+
+// AddTeamMember adds a user to a team through the Teams API. Unlike updating the user,
+// this leaves the user's permission sets untouched. Adding a primary membership moves
+// the user's primary team. Adding an existing membership succeeds.
+func (c *Client) AddTeamMember(ctx context.Context, teamID, userID string, memberType TeamMemberType) (annotations.Annotations, error) {
+	return c.post(ctx, c.teamMembersURL(teamID), addTeamMemberPayload{UserID: userID, Type: memberType}, nil)
+}
+
+// RemoveTeamMember removes a user's membership of the given type from a team through
+// the Teams API. Removing a membership the user does not have succeeds.
+func (c *Client) RemoveTeamMember(ctx context.Context, teamID, userID string, memberType TeamMemberType) (annotations.Annotations, error) {
+	var query url.Values
+	// Without a type the API removes the primary (DEFAULT) membership.
+	if memberType == TeamMemberTypeSecondary {
+		query = url.Values{"type": []string{string(memberType)}}
+	}
+	return c.delete(ctx, c.teamMemberURL(teamID, userID), query)
+}
+
 func (c *Client) GetDeletedUsers(ctx context.Context, pageOptions GetUsersVars) ([]string, string, annotations.Annotations, error) {
 	userFilter := Filter{
 		PropertieName: "hs_deactivated",
@@ -370,7 +412,7 @@ func (c *Client) doRequest(
 		return nil, err
 	}
 
-	var doOptions []uhttp.DoOption
+	doOptions := []uhttp.DoOption{uhttp.WithErrorResponse(&ErrorResponse{})}
 	if resourceResponse != nil {
 		doOptions = append(doOptions, uhttp.WithJSONResponse(resourceResponse))
 	}
@@ -389,6 +431,29 @@ func (c *Client) doRequest(
 	annos := annotations.Annotations{}
 	annos.WithRateLimiting(rateLimitData)
 	return annos, nil
+}
+
+// ErrorResponse is the error body HubSpot returns on failed requests. Only the category
+// and correlation ID are decoded: HubSpot's free-text message can contain user details
+// such as email addresses, so it is kept out of connector errors.
+type ErrorResponse struct {
+	Category      string `json:"category"`
+	CorrelationID string `json:"correlationId"`
+}
+
+// Message implements uhttp.ErrorResponse. The correlation ID lets HubSpot support look up the failed request.
+func (e *ErrorResponse) Message() string {
+	var parts []string
+	if e.Category != "" {
+		parts = append(parts, "category: "+e.Category)
+	}
+	if e.CorrelationID != "" {
+		parts = append(parts, "correlationId: "+e.CorrelationID)
+	}
+	if len(parts) == 0 {
+		return "no error details returned"
+	}
+	return strings.Join(parts, ", ")
 }
 
 // extractRateLimitData returns a set of annotations for rate limiting given the rate limit headers provided by HubSpot.

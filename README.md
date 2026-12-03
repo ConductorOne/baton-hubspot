@@ -22,6 +22,8 @@ Be aware that to sync also the user or team roles, you have to have an enterpris
 | GET /settings/v3/users/roles              | `crm.objects.users.read` or `settings.users.read`     | Retrieve roles               |
 | GET /account-info/v3/details              | `account-info.read`                                   | Retrieve account details     |
 | GET /account-info/v3/activity/login       | `account-info.security.read`                          | Get user last login activity |
+| PUT /settings/users/2026-03/{userId}      | `settings.users.write`                                | Provision roles (optional)   |
+| POST, DELETE /settings/teams/2026-09/{teamId}/members | `settings.users.teams.write`              | Provision team membership (optional) |
 
 # Getting Started
 

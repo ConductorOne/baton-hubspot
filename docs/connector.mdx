@@ -19,16 +19,20 @@ sidebarTitle: "HubSpot"
 
 ## Provisioning
 
-C1 can provision access in HubSpot using this connector. Provisioning requires the `settings.users.write` scope on the private app (see the credentials steps below) and that the connector runs with provisioning enabled (`BATON_PROVISIONING=true` when self-hosted).
+C1 can provision access in HubSpot using this connector. Provisioning requires the `settings.users.write` scope, plus `settings.users.teams.write` to manage team membership (see the credentials steps below). The connector must also run with provisioning enabled (`BATON_PROVISIONING=true` when self-hosted).
 
 | Operation | Supported | Notes |
 | :--- | :--- | :--- |
-| Grant / revoke a **Role** | Yes | Assigns or clears the user's role. The **Super Admin** role cannot be assigned through the HubSpot API. |
-| Grant a **Team** membership (primary or secondary) | Yes | Adds the user to the team as a primary or secondary member. |
+| Grant / revoke a **Role** | Yes | The HubSpot API assigns a single role per user: granting a role replaces the user's current role, and revoking it leaves the user with no role. For users with more than one permission set, see the note below. The **Super Admin** role cannot be assigned through the HubSpot API. |
+| Grant a **Team** membership (primary or secondary) | Yes | Adds the user to the team as a primary or secondary member. A user has one primary team, so granting a new primary team replaces the previous one. A user can't be both a primary and a secondary member of the same team: revoke one before granting the other. |
 | Revoke a **primary Team** membership | Yes | |
-| Revoke a **secondary Team** membership | No | The HubSpot API does not support removing a secondary team membership. Remove it manually in HubSpot. |
+| Revoke a **secondary Team** membership | Yes | |
 | Create a **User** account | Yes | Invites the user to the HubSpot portal by email. No password is set — the user completes setup from the invitation email. |
 | Delete a **User** account | Yes | Removes the user from the HubSpot portal. |
+
+<Note>
+HubSpot lets you assign more than one permission set to a user in the HubSpot UI, but its API can only set one. To avoid removing access by accident, C1 won't grant or revoke a role for a user who has more than one permission set. Change those users' permission sets in HubSpot instead. Team membership changes don't affect permission sets.
+</Note>
 
 <Note>
 HubSpot provides no API to re-enable a deactivated user. To restore access for a user who was deactivated in HubSpot, delete the account and re-invite it. This creates a new account and does not preserve the previous user's history.
@@ -71,7 +75,7 @@ On the **Scopes** tab, select the following scopes:
   - `oauth` - Request
 </Step>
 <Step>
-**Optional.** If you want to use C1 to provision users (invite, deactivate) or manage team/role membership, add `settings.users.write`.
+**Optional.** If you want to use C1 to provision users (invite, deactivate) or manage role membership, add `settings.users.write`. To manage team membership, also add `settings.users.teams.write`.
 </Step>
 <Step>
 **Optional.** To sync user status, search for and add the `crm.objects.users.read` scope to the app.
