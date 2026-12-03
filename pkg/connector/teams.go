@@ -13,11 +13,17 @@ import (
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
 	"go.uber.org/zap"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const (
 	primaryMemberEntitlement   = "primary-member"
 	secondaryMemberEntitlement = "secondary-member"
+
+	// primaryTeamExclusionGroup groups the primary-member entitlements of every team: a HubSpot
+	// user has at most one primary team, so granting a new one replaces the previous one.
+	primaryTeamExclusionGroup = "primary-team"
 )
 
 type teamResourceType struct {
@@ -91,6 +97,8 @@ func (t *teamResourceType) Entitlements(_ context.Context, resource *v2.Resource
 		ent.WithGrantableTo(resourceTypeUser),
 		ent.WithDisplayName(fmt.Sprintf("%s Team primary member", resource.DisplayName)),
 		ent.WithDescription(fmt.Sprintf("Access to %s team in HubSpot", resource.DisplayName)),
+		// The same group ID on every team forms one group across all teams (at most one, none allowed).
+		ent.WithExclusionGroup(primaryTeamExclusionGroup),
 	}
 	secondaryAssignmentOptions := []ent.EntitlementOption{
 		ent.WithGrantableTo(resourceTypeUser),
@@ -154,6 +162,28 @@ func (t *teamResourceType) Grants(ctx context.Context, resource *v2.Resource, _ 
 	return rv, &rs.SyncOpResults{Annotations: annos}, nil
 }
 
+// teamMemberType maps a team entitlement slug to the Teams API membership type.
+func teamMemberType(entitlementSlug string) (hubspot.TeamMemberType, error) {
+	switch entitlementSlug {
+	case primaryMemberEntitlement:
+		return hubspot.TeamMemberTypePrimary, nil
+	case secondaryMemberEntitlement:
+		return hubspot.TeamMemberTypeSecondary, nil
+	default:
+		return "", fmt.Errorf("hubspot-connector: unknown team entitlement %q", entitlementSlug)
+	}
+}
+
+// hasTeamMembership reports whether the user holds the given membership type on the team.
+func hasTeamMembership(user hubspot.User, teamID string, memberType hubspot.TeamMemberType) bool {
+	if memberType == hubspot.TeamMemberTypePrimary {
+		return user.TeamId == teamID
+	}
+	return containsTeam(user.SecondaryTeamIDs, teamID)
+}
+
+// Grant adds team membership through the Teams API, which leaves the user's permission
+// sets untouched. Granting a primary membership moves the user's primary team.
 func (t *teamResourceType) Grant(ctx context.Context, principal *v2.Resource, entitlement *v2.Entitlement) ([]*v2.Grant, annotations.Annotations, error) {
 	l := ctxzap.Extract(ctx)
 
@@ -167,63 +197,60 @@ func (t *teamResourceType) Grant(ctx context.Context, principal *v2.Resource, en
 		return nil, nil, fmt.Errorf("hubspot-connector: only users can be granted team membership")
 	}
 
-	teamId := entitlement.Resource.Id.Resource
-	entitlementId := entitlement.Slug
+	memberType, err := teamMemberType(entitlement.Slug)
+	if err != nil {
+		return nil, nil, err
+	}
 
-	// need to check principal role - without specifying role, it will be removed
-	user, _, err := t.client.GetUser(ctx, principal.Id.Resource)
+	teamID := entitlement.Resource.Id.Resource
+	userID := principal.Id.Resource
+
+	// The Teams API accepts duplicate adds, so check first to report GrantAlreadyExists.
+	user, _, err := t.client.GetUser(ctx, userID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("hubspot-connector: failed to get user: %w", err)
 	}
-
-	// there is only one role supported so far
-	var roleId string
-	if len(user.RoleIDs) != 0 {
-		roleId = user.RoleIDs[0]
+	if hasTeamMembership(user, teamID, memberType) {
+		return nil, annotations.New(&v2.GrantAlreadyExists{}), nil
 	}
 
-	var annos annotations.Annotations
-	switch entitlementId {
-	case primaryMemberEntitlement:
-		if user.TeamId == teamId {
-			return nil, annotations.New(&v2.GrantAlreadyExists{}), nil
-		}
-
-		annos, err = t.client.UpdateUser(
-			ctx,
-			principal.Id.Resource,
-			&hubspot.UpdateUserPayload{
-				RoleId:        roleId,
-				PrimaryTeamId: &teamId,
-			},
+	// HubSpot allows one membership per team: a primary member cannot also be a secondary
+	// member of the same team, or the reverse. The Teams API rejects this with a 409.
+	otherType, otherSlug := hubspot.TeamMemberTypeSecondary, secondaryMemberEntitlement
+	if memberType == hubspot.TeamMemberTypeSecondary {
+		otherType, otherSlug = hubspot.TeamMemberTypePrimary, primaryMemberEntitlement
+	}
+	if hasTeamMembership(user, teamID, otherType) {
+		return nil, nil, status.Errorf(
+			codes.FailedPrecondition,
+			"hubspot-connector: user %s already has the %s membership of team %s; HubSpot allows one membership per team, so revoke it before granting %s",
+			userID, otherSlug, teamID, entitlement.Slug,
 		)
-		if err != nil {
-			return nil, nil, fmt.Errorf("hubspot-connector: failed to update user: %w", err)
-		}
-	case secondaryMemberEntitlement:
-		if containsTeam(user.SecondaryTeamIDs, teamId) {
-			return nil, annotations.New(&v2.GrantAlreadyExists{}), nil
-		}
+	}
 
-		grantedTeams := make([]string, len(user.SecondaryTeamIDs)+1)
-		copy(grantedTeams, user.SecondaryTeamIDs)
-		grantedTeams[len(user.SecondaryTeamIDs)] = teamId
-		annos, err = t.client.UpdateUser(
-			ctx,
-			principal.Id.Resource,
-			&hubspot.UpdateUserPayload{
-				RoleId:           roleId,
-				SecondaryTeamIDs: &grantedTeams,
-			},
-		)
-		if err != nil {
-			return nil, nil, fmt.Errorf("hubspot-connector: failed to update user: %w", err)
-		}
+	annos, err := t.client.AddTeamMember(ctx, teamID, userID, memberType)
+	if err != nil {
+		return nil, nil, fmt.Errorf("hubspot-connector: failed to add user to team: %w", err)
+	}
+
+	// A new primary team replaces the previous one. Report the replaced grant so ConductorOne
+	// marks it revoked now instead of showing both primary teams until the next sync.
+	if memberType == hubspot.TeamMemberTypePrimary && user.TeamId != "" {
+		annos.Update(grant.NewGrantReplaced(replacedPrimaryTeamGrantID(user.TeamId, userID)))
 	}
 
 	return nil, annos, nil
 }
 
+// replacedPrimaryTeamGrantID returns the ID the sync gives the user's primary-member grant on
+// the given team, which is the ID ConductorOne matches a GrantReplaced annotation against.
+func replacedPrimaryTeamGrantID(teamID, userID string) string {
+	team := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeTeam.Id, Resource: teamID}}
+	return grant.NewGrant(team, primaryMemberEntitlement, getUserResourceId(userID)).GetId()
+}
+
+// Revoke removes team membership through the Teams API, which leaves the user's
+// permission sets untouched.
 func (t *teamResourceType) Revoke(ctx context.Context, grant *v2.Grant) (annotations.Annotations, error) {
 	l := ctxzap.Extract(ctx)
 
@@ -240,42 +267,26 @@ func (t *teamResourceType) Revoke(ctx context.Context, grant *v2.Grant) (annotat
 		return nil, fmt.Errorf("hubspot-connector: only users can have team membership revoked")
 	}
 
-	teamId := entitlement.Resource.Id.Resource
-	entitlementId := entitlement.Slug
+	memberType, err := teamMemberType(entitlement.Slug)
+	if err != nil {
+		return nil, err
+	}
 
-	user, _, err := t.client.GetUser(ctx, principal.Id.Resource)
+	teamID := entitlement.Resource.Id.Resource
+	userID := principal.Id.Resource
+
+	// The Teams API accepts removing a missing membership, so check first to report GrantAlreadyRevoked.
+	user, _, err := t.client.GetUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("hubspot-connector: failed to get user: %w", err)
 	}
-
-	var roleId string
-	if len(user.RoleIDs) != 0 {
-		roleId = user.RoleIDs[0]
+	if !hasTeamMembership(user, teamID, memberType) {
+		return annotations.New(&v2.GrantAlreadyRevoked{}), nil
 	}
 
-	var annos annotations.Annotations
-	switch entitlementId {
-	case primaryMemberEntitlement:
-		if user.TeamId != teamId {
-			return annotations.New(&v2.GrantAlreadyRevoked{}), nil
-		}
-
-		empty := ""
-		annos, err = t.client.UpdateUser(
-			ctx,
-			principal.Id.Resource,
-			&hubspot.UpdateUserPayload{
-				RoleId:        roleId,
-				PrimaryTeamId: &empty,
-			},
-		)
-		if err != nil {
-			return nil, fmt.Errorf("hubspot-connector: failed to update user: %w", err)
-		}
-	case secondaryMemberEntitlement:
-		// HubSpot's API does not support removing users from secondary teams — this is a known
-		// platform limitation: https://community.hubspot.com/t/remove-a-user-from-a-primary-or-secondary-team-via-api/52454
-		return nil, fmt.Errorf("hubspot-connector: revoking secondary team membership is not supported by the HubSpot API")
+	annos, err := t.client.RemoveTeamMember(ctx, teamID, userID, memberType)
+	if err != nil {
+		return nil, fmt.Errorf("hubspot-connector: failed to remove user from team: %w", err)
 	}
 
 	return annos, nil
