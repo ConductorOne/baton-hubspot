@@ -8,7 +8,9 @@ Check out [Baton](https://github.com/conductorone/baton) to learn more about the
 
 # Prerequisites
 
-To obtain an API key, you need to create an account in HubSpot and create a private application, under which you can create an API key. (More information [here](https://developers.hubspot.com/docs/api/intro-to-auth)) This means that you can connect multiple API keys to one account in HubSpot, but you can only connect one account to one API key.
+The connector authenticates with a HubSpot [service key](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/account-service-keys). In HubSpot, go to **Development > Keys > Service keys**, create a key with the scopes listed below, and pass it as `BATON_TOKEN`. A service key belongs to a single HubSpot account.
+
+Legacy private app access tokens also work, but HubSpot no longer allows creating private apps and stops supporting them in September 2027. To migrate, create a service key with the same scopes and replace the token.
 
 Be aware that to sync also the user or team roles, you have to have an enterprise account since these roles are available only under enterprise account.
 
@@ -16,12 +18,15 @@ Be aware that to sync also the user or team roles, you have to have an enterpris
 
 | API                                      | Required Scopes                                      | Purpose                      |
 |-------------------------------------------|------------------------------------------------------|------------------------------|
-| GET /settings/v3/users                    | `crm.objects.users.read` or `settings.users.read`     | Retrieve users               |
+| GET /settings/users/2026-03               | `crm.objects.users.read` or `settings.users.read`     | Retrieve users               |
 | POST /crm/v3/objects/users/search         | `crm.objects.users.read`                              | Retrieve deactivated users   |
-| GET /settings/v3/users/teams              | `settings.users.teams.read`                           | Retrieve teams               |
-| GET /settings/v3/users/roles              | `crm.objects.users.read` or `settings.users.read`     | Retrieve roles               |
+| GET /settings/users/2026-03/teams         | `settings.users.teams.read`                           | Retrieve teams               |
+| GET /settings/users/2026-03/roles         | `crm.objects.users.read` or `settings.users.read`     | Retrieve roles               |
 | GET /account-info/v3/details              | `account-info.read`                                   | Retrieve account details     |
 | GET /account-info/v3/activity/login       | `account-info.security.read`                          | Get user last login activity |
+| POST /settings/users/2026-03              | `settings.users.write`                                | Provision users (optional)   |
+| PUT, DELETE /settings/users/2026-03/{userId} | `settings.users.write`                             | Provision users and roles (optional) |
+| PUT /settings/users/2026-03 (team fields) | `settings.users.write` and `settings.users.teams.write` | Provision team membership (optional) |
 
 # Getting Started
 
@@ -87,7 +92,7 @@ Flags:
   -h, --help                   help for baton-hubspot
       --log-format string      The output format for logs: json, console ($BATON_LOG_FORMAT) (default "json")
       --log-level string       The log level: debug, info, warn, error ($BATON_LOG_LEVEL) (default "info")
-      --token string           The HubSpot personal access token used to connect to the HubSpot API. ($BATON_TOKEN)
+      --token string           The HubSpot service key (or legacy private app access token) used to connect to the HubSpot API. ($BATON_TOKEN)
       --user-status bool       Enables user status syncing. (false by default). Additional token scope required. ($BATON_USER_STATUS)
   -v, --version                version for baton-hubspot
 
