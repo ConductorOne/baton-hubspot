@@ -20,10 +20,6 @@ import (
 const (
 	primaryMemberEntitlement   = "primary-member"
 	secondaryMemberEntitlement = "secondary-member"
-
-	// primaryTeamExclusionGroup groups the primary-member entitlements of every team: a HubSpot
-	// user has at most one primary team, so granting a new one replaces the previous one.
-	primaryTeamExclusionGroup = "primary-team"
 )
 
 type teamResourceType struct {
@@ -97,8 +93,6 @@ func (t *teamResourceType) Entitlements(_ context.Context, resource *v2.Resource
 		ent.WithGrantableTo(resourceTypeUser),
 		ent.WithDisplayName(fmt.Sprintf("%s Team primary member", resource.DisplayName)),
 		ent.WithDescription(fmt.Sprintf("Access to %s team in HubSpot", resource.DisplayName)),
-		// The same group ID on every team forms one group across all teams (at most one, none allowed).
-		ent.WithExclusionGroup(primaryTeamExclusionGroup),
 	}
 	secondaryAssignmentOptions := []ent.EntitlementOption{
 		ent.WithGrantableTo(resourceTypeUser),
@@ -233,20 +227,7 @@ func (t *teamResourceType) Grant(ctx context.Context, principal *v2.Resource, en
 		return nil, nil, fmt.Errorf("hubspot-connector: failed to add user to team: %w", err)
 	}
 
-	// A new primary team replaces the previous one. Report the replaced grant so ConductorOne
-	// marks it revoked now instead of showing both primary teams until the next sync.
-	if memberType == hubspot.TeamMemberTypePrimary && user.TeamId != "" {
-		annos.Update(grant.NewGrantReplaced(replacedPrimaryTeamGrantID(user.TeamId, userID)))
-	}
-
 	return nil, annos, nil
-}
-
-// replacedPrimaryTeamGrantID returns the ID the sync gives the user's primary-member grant on
-// the given team, which is the ID ConductorOne matches a GrantReplaced annotation against.
-func replacedPrimaryTeamGrantID(teamID, userID string) string {
-	team := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeTeam.Id, Resource: teamID}}
-	return grant.NewGrant(team, primaryMemberEntitlement, getUserResourceId(userID)).GetId()
 }
 
 // Revoke removes team membership through the Teams API, which leaves the user's

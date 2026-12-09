@@ -13,7 +13,6 @@ import (
 	"github.com/conductorone/baton-hubspot/pkg/hubspot"
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
-	"github.com/conductorone/baton-sdk/pkg/types/grant"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -401,90 +400,25 @@ func TestErrorIncludesHubSpotCategoryOnly(t *testing.T) {
 	}
 }
 
-func TestPrimaryMemberExclusionGroup(t *testing.T) {
+func TestTeamEntitlementsHaveNoExclusionGroup(t *testing.T) {
+	// An exclusion group shared by every team's entitlement would exceed the SDK's per-group
+	// entitlement cap on portals with many teams and fail every sync.
 	ctx := context.Background()
 	parent := &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "1"}
 
-	for _, teamID := range []string{"10", "11"} {
-		res, err := teamResource(&hubspot.Team{BaseResource: hubspot.BaseResource{Id: teamID}, Name: "Team " + teamID}, parent)
-		if err != nil {
-			t.Fatalf("teamResource: %v", err)
-		}
-		ents, _, err := (&teamResourceType{resourceType: resourceTypeTeam}).Entitlements(ctx, res, rs.SyncOpAttrs{})
-		if err != nil {
-			t.Fatalf("Entitlements: %v", err)
-		}
-		for _, e := range ents {
-			eg := &v2.EntitlementExclusionGroup{}
-			entAnnos := annotations.Annotations(e.GetAnnotations())
-			found, err := entAnnos.Pick(eg)
-			if err != nil {
-				t.Fatalf("Pick: %v", err)
-			}
-			switch e.GetSlug() {
-			case primaryMemberEntitlement:
-				// Every team must use the same group ID so the group spans all teams.
-				if !found || eg.GetExclusionGroupId() != primaryTeamExclusionGroup || eg.GetIsDefault() {
-					t.Errorf("team %s primary-member: exclusion group = %v (found %v), want %q without default", teamID, eg, found, primaryTeamExclusionGroup)
-				}
-			case secondaryMemberEntitlement:
-				if found {
-					t.Errorf("team %s secondary-member: unexpected exclusion group %v", teamID, eg)
-				}
-			}
-		}
+	res, err := teamResource(&hubspot.Team{BaseResource: hubspot.BaseResource{Id: "10"}, Name: "Team 10"}, parent)
+	if err != nil {
+		t.Fatalf("teamResource: %v", err)
 	}
-}
-
-func TestTeamGrantReportsReplacedPrimary(t *testing.T) {
-	ctx := context.Background()
-
-	t.Run("moving primary team reports the previous grant", func(t *testing.T) {
-		client, _ := newFakeClient(t, testUser(nil, "11", nil))
-		_, annos, err := teamBuilder(client).Grant(ctx, userPrincipal("100"), teamEntitlement("10", primaryMemberEntitlement))
-		if err != nil {
-			t.Fatalf("Grant: %v", err)
-		}
-		replaced := &v2.GrantReplaced{}
-		found, err := annos.Pick(replaced)
-		if err != nil || !found {
-			t.Fatalf("expected GrantReplaced annotation, found=%v err=%v", found, err)
-		}
-
-		// The ID must match the grant the sync emits for the old primary team.
-		parent := &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "1"}
-		oldTeam, err := teamResource(&hubspot.Team{BaseResource: hubspot.BaseResource{Id: "11"}, Name: "Old"}, parent)
-		if err != nil {
-			t.Fatalf("teamResource: %v", err)
-		}
-		want := grant.NewGrant(oldTeam, primaryMemberEntitlement, getUserResourceId("100")).GetId()
-		if replaced.GetReplacedGrantId() != want {
-			t.Fatalf("ReplacedGrantId = %q, want %q", replaced.GetReplacedGrantId(), want)
-		}
-		if want != "team:11:primary-member:user:100" {
-			t.Fatalf("unexpected sync grant ID format %q", want)
-		}
-	})
-
-	tests := []struct {
-		name string
-		user hubspot.User
-		slug string
-	}{
-		{"first primary team", testUser(nil, "", nil), primaryMemberEntitlement},
-		{"secondary membership", testUser(nil, "11", nil), secondaryMemberEntitlement},
+	ents, _, err := (&teamResourceType{resourceType: resourceTypeTeam}).Entitlements(ctx, res, rs.SyncOpAttrs{})
+	if err != nil {
+		t.Fatalf("Entitlements: %v", err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name+" reports nothing replaced", func(t *testing.T) {
-			client, _ := newFakeClient(t, tt.user)
-			_, annos, err := teamBuilder(client).Grant(ctx, userPrincipal("100"), teamEntitlement("10", tt.slug))
-			if err != nil {
-				t.Fatalf("Grant: %v", err)
-			}
-			if annos.Contains(&v2.GrantReplaced{}) {
-				t.Fatalf("unexpected GrantReplaced annotation")
-			}
-		})
+	for _, e := range ents {
+		entAnnos := annotations.Annotations(e.GetAnnotations())
+		if entAnnos.Contains(&v2.EntitlementExclusionGroup{}) {
+			t.Errorf("%s entitlement has an exclusion group", e.GetSlug())
+		}
 	}
 }
 
