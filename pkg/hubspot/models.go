@@ -1,5 +1,7 @@
 package hubspot
 
+import "strings"
+
 type BaseResource struct {
 	Id string `json:"id"`
 }
@@ -75,4 +77,42 @@ type Page struct {
 
 type PaginationData struct {
 	Next Page `json:"next"`
+}
+
+// TeamMemberType is the kind of team membership in the HubSpot Teams API.
+type TeamMemberType string
+
+const (
+	// TeamMemberTypePrimary is a user's primary team ("DEFAULT" in the Teams API).
+	TeamMemberTypePrimary TeamMemberType = "DEFAULT"
+	// TeamMemberTypeSecondary is one of a user's secondary teams ("EXTRA" in the Teams API).
+	TeamMemberTypeSecondary TeamMemberType = "EXTRA"
+)
+
+type addTeamMemberPayload struct {
+	UserID string         `json:"userId"`
+	Type   TeamMemberType `json:"type"`
+}
+
+// ErrorResponse is the error body HubSpot returns on failed requests. Only the category
+// and correlation ID are decoded: HubSpot's free-text message can contain user details
+// such as email addresses, so it is kept out of connector errors.
+type ErrorResponse struct {
+	Category      string `json:"category"`
+	CorrelationID string `json:"correlationId"`
+}
+
+// Message implements uhttp.ErrorResponse. The correlation ID lets HubSpot support look up the failed request.
+func (e *ErrorResponse) Message() string {
+	var parts []string
+	if e.Category != "" {
+		parts = append(parts, "category: "+e.Category)
+	}
+	if e.CorrelationID != "" {
+		parts = append(parts, "correlationId: "+e.CorrelationID)
+	}
+	if len(parts) == 0 {
+		return "no error details returned"
+	}
+	return strings.Join(parts, ", ")
 }

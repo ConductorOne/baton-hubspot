@@ -170,7 +170,7 @@ func teamMemberType(entitlementSlug string) (hubspot.TeamMemberType, error) {
 	case secondaryMemberEntitlement:
 		return hubspot.TeamMemberTypeSecondary, nil
 	default:
-		return "", fmt.Errorf("hubspot-connector: unknown team entitlement %q", entitlementSlug)
+		return "", status.Errorf(codes.InvalidArgument, "hubspot-connector: unknown team entitlement %q", entitlementSlug)
 	}
 }
 
@@ -278,6 +278,10 @@ func (t *teamResourceType) Revoke(ctx context.Context, grant *v2.Grant) (annotat
 	// The Teams API accepts removing a missing membership, so check first to report GrantAlreadyRevoked.
 	user, _, err := t.client.GetUser(ctx, userID)
 	if err != nil {
+		// A deleted user holds no memberships; Delete and Revoke can run in either order.
+		if status.Code(err) == codes.NotFound {
+			return annotations.New(&v2.GrantAlreadyRevoked{}), nil
+		}
 		return nil, fmt.Errorf("hubspot-connector: failed to get user: %w", err)
 	}
 	if !hasTeamMembership(user, teamID, memberType) {

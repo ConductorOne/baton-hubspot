@@ -218,6 +218,10 @@ func (r *roleResourceType) Revoke(ctx context.Context, grant *v2.Grant) (annotat
 
 	user, _, err := r.client.GetUser(ctx, principal.Id.Resource)
 	if err != nil {
+		// A deleted user holds no roles; Delete and Revoke can run in either order.
+		if status.Code(err) == codes.NotFound {
+			return annotations.New(&v2.GrantAlreadyRevoked{}), nil
+		}
 		return nil, fmt.Errorf("hubspot-connector: failed to get user: %w", err)
 	}
 

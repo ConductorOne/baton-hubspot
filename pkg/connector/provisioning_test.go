@@ -34,6 +34,8 @@ type fakeHubSpot struct {
 	requests []recordedRequest
 	// failWrites makes every non-GET request fail with a HubSpot error body.
 	failWrites bool
+	// failReads makes every GET request fail with a 403 and a HubSpot error body.
+	failReads bool
 }
 
 func (f *fakeHubSpot) handler(w http.ResponseWriter, r *http.Request) {
@@ -43,6 +45,11 @@ func (f *fakeHubSpot) handler(w http.ResponseWriter, r *http.Request) {
 	f.requests = append(f.requests, recordedRequest{Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery, Body: string(body)})
 
 	w.Header().Set("Content-Type", "application/json")
+	if f.failReads && r.Method == http.MethodGet {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"status":"error","correlationId":"abc-123","category":"MISSING_SCOPES"}`))
+		return
+	}
 	if f.failWrites && r.Method != http.MethodGet {
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`{"status":"error","message":"This app hasn't been granted all required scopes to make this call.","correlationId":"abc-123","category":"MISSING_SCOPES"}`))
@@ -358,7 +365,7 @@ func TestRoleRevoke(t *testing.T) {
 	})
 
 	t.Run("role not held", func(t *testing.T) {
-		// Previously this cleared the user's other role.
+		// Must not clear the user's other role.
 		client, fake := newFakeClient(t, testUser([]string{"1"}, "", nil))
 		annos, err := revoke(client, "2")
 		if err != nil {
@@ -479,4 +486,62 @@ func TestTeamGrantReportsReplacedPrimary(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRevokeDeletedUser(t *testing.T) {
+	ctx := context.Background()
+	// The fake returns 404 for any user other than 100, as HubSpot does for a deleted user.
+	deleted := userPrincipal("999")
+
+	t.Run("team", func(t *testing.T) {
+		client, fake := newFakeClient(t, testUser(nil, "10", nil))
+		annos, err := teamBuilder(client).Revoke(ctx, &v2.Grant{Principal: deleted, Entitlement: teamEntitlement("10", primaryMemberEntitlement)})
+		if err != nil {
+			t.Fatalf("Revoke: %v", err)
+		}
+		assertGrantAlreadyRevoked(t, annos)
+		assertNoWrites(t, fake)
+	})
+
+	t.Run("role", func(t *testing.T) {
+		client, fake := newFakeClient(t, testUser([]string{"1"}, "", nil))
+		annos, err := roleBuilder(client).Revoke(ctx, &v2.Grant{Principal: deleted, Entitlement: roleEntitlement("1")})
+		if err != nil {
+			t.Fatalf("Revoke: %v", err)
+		}
+		assertGrantAlreadyRevoked(t, annos)
+		assertNoWrites(t, fake)
+	})
+}
+
+func TestRevokeUserLookupFailure(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("team", func(t *testing.T) {
+		client, fake := newFakeClient(t, testUser(nil, "10", nil))
+		fake.failReads = true
+		_, err := teamBuilder(client).Revoke(ctx, &v2.Grant{Principal: userPrincipal("100"), Entitlement: teamEntitlement("10", primaryMemberEntitlement)})
+		assertCode(t, err, codes.PermissionDenied)
+		assertNoWrites(t, fake)
+	})
+
+	t.Run("role", func(t *testing.T) {
+		client, fake := newFakeClient(t, testUser([]string{"1"}, "", nil))
+		fake.failReads = true
+		_, err := roleBuilder(client).Revoke(ctx, &v2.Grant{Principal: userPrincipal("100"), Entitlement: roleEntitlement("1")})
+		assertCode(t, err, codes.PermissionDenied)
+		assertNoWrites(t, fake)
+	})
+}
+
+func TestTeamUnknownEntitlement(t *testing.T) {
+	ctx := context.Background()
+	client, fake := newFakeClient(t, testUser(nil, "10", nil))
+
+	_, _, err := teamBuilder(client).Grant(ctx, userPrincipal("100"), teamEntitlement("10", "owner"))
+	assertCode(t, err, codes.InvalidArgument)
+
+	_, err = teamBuilder(client).Revoke(ctx, &v2.Grant{Principal: userPrincipal("100"), Entitlement: teamEntitlement("10", "owner")})
+	assertCode(t, err, codes.InvalidArgument)
+	assertNoWrites(t, fake)
 }
