@@ -95,7 +95,7 @@
     {
       "name": "token",
       "displayName": "Access Token",
-      "description": "The HubSpot personal access token used to connect to the HubSpot API. ($BATON_TOKEN)",
+      "description": "The HubSpot service key (or legacy private app access token) used to connect to the HubSpot API. ($BATON_TOKEN)",
       "isRequired": true,
       "isSecret": true,
       "stringField": {

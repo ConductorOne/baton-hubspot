@@ -1510,7 +1510,7 @@
       "privateAppToken": {
         "type": "http",
         "scheme": "bearer",
-        "description": "HubSpot private app access token, sent as `Authorization: Bearer <token>`. This is how baton-hubspot authenticates every request (`uhttp.WithBearerToken`, pkg/hubspot/client.go:360). The token must carry the scopes each operation lists under `oauth2`."
+        "description": "HubSpot service key (or legacy private app access token), sent as `Authorization: Bearer <token>`. This is how baton-hubspot authenticates every request (`uhttp.WithBearerToken`, pkg/hubspot/client.go:360). The token must carry the scopes each operation lists under `oauth2`."
       },
       "oauth2": {
         "type": "oauth2",
