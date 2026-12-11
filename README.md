@@ -26,7 +26,7 @@ Be aware that to sync also the user or team roles, you have to have an enterpris
 | GET /account-info/v3/activity/login       | `account-info.security.read`                          | Get user last login activity |
 | POST /settings/users/2026-03              | `settings.users.write`                                | Provision users (optional)   |
 | PUT, DELETE /settings/users/2026-03/{userId} | `settings.users.write`                             | Provision users and roles (optional) |
-| PUT /settings/users/2026-03/{userId} (team fields) | `settings.users.write` and `settings.users.teams.write` | Provision team membership (optional) |
+| POST, DELETE /settings/teams/2026-09/{teamId}/members | `settings.users.teams.write`              | Provision team membership (optional) |
 
 # Getting Started
 

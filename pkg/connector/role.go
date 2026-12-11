@@ -3,6 +3,7 @@ package connector
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/conductorone/baton-hubspot/pkg/hubspot"
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
@@ -12,6 +13,8 @@ import (
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
 	"go.uber.org/zap"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const (
@@ -160,6 +163,25 @@ func (r *roleResourceType) Grant(ctx context.Context, principal *v2.Resource, en
 		return nil, nil, fmt.Errorf("hubspot-connector: super admin role can not be provisioned via API")
 	}
 
+	user, _, err := r.client.GetUser(ctx, principal.Id.Resource)
+	if err != nil {
+		return nil, nil, fmt.Errorf("hubspot-connector: failed to get user: %w", err)
+	}
+
+	if slices.Contains(user.RoleIDs, roleId) {
+		return nil, annotations.New(&v2.GrantAlreadyExists{}), nil
+	}
+
+	// The HubSpot API sets a single role (permission set) per user, replacing any existing ones.
+	// Replacing one role is the expected grant behavior; silently dropping several is not.
+	if len(user.RoleIDs) > 1 {
+		return nil, nil, status.Errorf(
+			codes.FailedPrecondition,
+			"hubspot-connector: user %s has %d permission sets and the HubSpot API can only assign one; granting role %s would remove the others",
+			principal.Id.Resource, len(user.RoleIDs), roleId,
+		)
+	}
+
 	annos, err := r.client.UpdateUser(
 		ctx,
 		principal.Id.Resource,
@@ -194,6 +216,29 @@ func (r *roleResourceType) Revoke(ctx context.Context, grant *v2.Grant) (annotat
 		return nil, fmt.Errorf("hubspot-connector: super admin role can not be revoked via API")
 	}
 
+	user, _, err := r.client.GetUser(ctx, principal.Id.Resource)
+	if err != nil {
+		// A deleted user holds no roles; Delete and Revoke can run in either order.
+		if status.Code(err) == codes.NotFound {
+			return annotations.New(&v2.GrantAlreadyRevoked{}), nil
+		}
+		return nil, fmt.Errorf("hubspot-connector: failed to get user: %w", err)
+	}
+
+	if !slices.Contains(user.RoleIDs, roleId) {
+		return annotations.New(&v2.GrantAlreadyRevoked{}), nil
+	}
+
+	// The HubSpot API can only clear all of a user's roles, not remove one of several.
+	if len(user.RoleIDs) > 1 {
+		return nil, status.Errorf(
+			codes.FailedPrecondition,
+			"hubspot-connector: user %s has %d permission sets and the HubSpot API cannot remove just one; revoking role %s would remove all of them",
+			principal.Id.Resource, len(user.RoleIDs), roleId,
+		)
+	}
+
+	// Updating the user without a roleId clears its role.
 	annos, err := r.client.UpdateUser(
 		ctx,
 		principal.Id.Resource,

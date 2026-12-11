@@ -81,7 +81,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:139",
+        "x-baton-client": "pkg/hubspot/client.go:152",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03",
@@ -143,7 +143,7 @@
         ],
         "summary": "Invite a user to the portal",
         "description": "Invite a user to the portal",
-        "x-baton-client": "pkg/hubspot/client.go:294",
+        "x-baton-client": "pkg/hubspot/client.go:333",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03",
@@ -214,7 +214,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:194",
+        "x-baton-client": "pkg/hubspot/client.go:207",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03/{userId}",
@@ -293,7 +293,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:226",
+        "x-baton-client": "pkg/hubspot/client.go:239",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03/{userId}",
@@ -356,7 +356,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:274",
+        "x-baton-client": "pkg/hubspot/client.go:313",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03/{userId}",
@@ -395,7 +395,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:160",
+        "x-baton-client": "pkg/hubspot/client.go:173",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03/teams",
@@ -439,7 +439,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:210",
+        "x-baton-client": "pkg/hubspot/client.go:223",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03/roles",
@@ -491,7 +491,7 @@
         "x-hubspot-user-level-auth": {
           "internalOnly": false
         },
-        "x-baton-client": "pkg/hubspot/client.go:177",
+        "x-baton-client": "pkg/hubspot/client.go:190",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/25201/version/3",
           "path": "/account-info/v3/details",
@@ -566,7 +566,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:308",
+        "x-baton-client": "pkg/hubspot/client.go:347",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/22116/version/3",
           "path": "/account-info/v3/activity/login",
@@ -615,11 +615,143 @@
         "x-hubspot-user-level-auth": {
           "internalOnly": false
         },
-        "x-baton-client": "pkg/hubspot/client.go:253",
+        "x-baton-client": "pkg/hubspot/client.go:292",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/22192/version/3",
           "path": "/crm/v3/objects/users/search",
           "accessedAt": "2026-09-15"
+        }
+      }
+    },
+    "/settings/teams/2026-09/{teamId}/members": {
+      "post": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Add Team Members",
+        "description": "Adds a user to a team as a primary (`DEFAULT`) or secondary (`EXTRA`) member. Used by team Grant. Adding a primary membership moves the user's primary team. Adding a membership the user already has succeeds; adding the other membership type for a team the user already belongs to returns 409 (the connector checks this before calling). The connector does not read the response body.",
+        "operationId": "addTeamMember",
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "description": "The unique identifier of the team.",
+            "required": true,
+            "style": "simple",
+            "explode": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamMemberAssignment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamMemberResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "settings.users.teams.write"
+            ]
+          }
+        ],
+        "x-baton-client": "pkg/hubspot/client.go:260",
+        "x-baton-source": {
+          "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/183672/version/2026-09",
+          "accessedAt": "2026-12-03",
+          "path": "/settings/teams/2026-09/{teamId}/members"
+        }
+      }
+    },
+    "/settings/teams/2026-09/{teamId}/members/{userId}": {
+      "delete": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Delete member",
+        "description": "Removes a user's team membership. Used by team Revoke. The connector sends `type=EXTRA` for a secondary membership and omits `type` for a primary membership (the API defaults to `DEFAULT`). Removing a membership the user does not have returns 204.",
+        "operationId": "removeTeamMember",
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "description": "The unique identifier of the team.",
+            "required": true,
+            "style": "simple",
+            "explode": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "description": "The unique identifier of the user to remove from the team.",
+            "required": true,
+            "style": "simple",
+            "explode": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Membership to remove. Sent as `EXTRA` for a secondary membership; omitted for a primary membership.",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "string",
+              "default": "DEFAULT",
+              "enum": [
+                "DEFAULT",
+                "EXTRA"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "settings.users.teams.write"
+            ]
+          }
+        ],
+        "x-baton-client": "pkg/hubspot/client.go:275",
+        "x-baton-source": {
+          "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/183672/version/2026-09",
+          "accessedAt": "2026-12-03",
+          "path": "/settings/teams/2026-09/{teamId}/members/{userId}"
         }
       }
     }
@@ -1504,6 +1636,48 @@
           }
         },
         "description": "Property model that includes timestamp."
+      },
+      "TeamMemberAssignment": {
+        "required": [
+          "type",
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The type of team member assignment. It is a string and can be either 'DEFAULT' or 'EXTRA'.",
+            "enum": [
+              "DEFAULT",
+              "EXTRA"
+            ]
+          },
+          "userId": {
+            "type": "string",
+            "description": "The unique identifier for the user being assigned to the team. It is a string."
+          }
+        }
+      },
+      "TeamMemberResponse": {
+        "required": [
+          "type",
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The type of membership the user has in the team. Valid values are 'DEFAULT' and 'EXTRA'.",
+            "enum": [
+              "DEFAULT",
+              "EXTRA"
+            ]
+          },
+          "userId": {
+            "type": "string",
+            "description": "The unique identifier for the user, represented as a string."
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1524,7 +1698,8 @@
               "crm.objects.users.write": "",
               "settings.users.read": "",
               "settings.users.teams.read": "",
-              "settings.users.write": ""
+              "settings.users.write": "",
+              "settings.users.teams.write": ""
             }
           }
         }

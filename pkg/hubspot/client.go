@@ -40,6 +40,19 @@ func (c *Client) rolesURL() string {
 	return c.baseURL.JoinPath("settings/users/2026-03/roles").String()
 }
 
+// teamsAPIPath is the base path of the HubSpot Teams API, which manages team membership.
+const teamsAPIPath = "settings/teams/2026-09"
+
+// teamMembersURL is the members collection of a team: /settings/teams/2026-09/{teamId}/members.
+func (c *Client) teamMembersURL(teamID string) string {
+	return c.baseURL.JoinPath(teamsAPIPath, teamID, "members").String()
+}
+
+// teamMemberURL is one user's membership of a team: /settings/teams/2026-09/{teamId}/members/{userId}.
+func (c *Client) teamMemberURL(teamID, userID string) string {
+	return c.baseURL.JoinPath(teamsAPIPath, teamID, "members", userID).String()
+}
+
 func (c *Client) accountURL() string {
 	return c.baseURL.JoinPath("account-info/v3/details").String()
 }
@@ -236,6 +249,32 @@ func (c *Client) UpdateUser(ctx context.Context, userId string, payload *UpdateU
 	return annos, nil
 }
 
+// AddTeamMember adds a user to a team through the Teams API. Unlike updating the user,
+// this leaves the user's permission sets untouched. Adding a primary membership moves
+// the user's primary team. Adding an existing membership succeeds.
+//
+// POST /settings/teams/2026-09/{teamId}/members
+// https://developers.hubspot.com/docs/api-reference/latest/account/settings/teams/add-team-members
+// Required scope: settings.users.teams.write.
+func (c *Client) AddTeamMember(ctx context.Context, teamID, userID string, memberType TeamMemberType) (annotations.Annotations, error) {
+	return c.post(ctx, c.teamMembersURL(teamID), addTeamMemberPayload{UserID: userID, Type: memberType}, nil)
+}
+
+// RemoveTeamMember removes a user's membership of the given type from a team through
+// the Teams API. Removing a membership the user does not have succeeds.
+//
+// DELETE /settings/teams/2026-09/{teamId}/members/{userId}
+// https://developers.hubspot.com/docs/api-reference/latest/account/settings/teams/remove-team-member
+// Required scope: settings.users.teams.write.
+func (c *Client) RemoveTeamMember(ctx context.Context, teamID, userID string, memberType TeamMemberType) (annotations.Annotations, error) {
+	var query url.Values
+	// Without a type the API removes the primary (DEFAULT) membership.
+	if memberType == TeamMemberTypeSecondary {
+		query = url.Values{"type": []string{string(memberType)}}
+	}
+	return c.delete(ctx, c.teamMemberURL(teamID, userID), query)
+}
+
 func (c *Client) GetDeletedUsers(ctx context.Context, pageOptions GetUsersVars) ([]string, string, annotations.Annotations, error) {
 	userFilter := Filter{
 		PropertieName: "hs_deactivated",
@@ -370,7 +409,7 @@ func (c *Client) doRequest(
 		return nil, err
 	}
 
-	var doOptions []uhttp.DoOption
+	doOptions := []uhttp.DoOption{uhttp.WithErrorResponse(&ErrorResponse{})}
 	if resourceResponse != nil {
 		doOptions = append(doOptions, uhttp.WithJSONResponse(resourceResponse))
 	}

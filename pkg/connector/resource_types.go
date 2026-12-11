@@ -23,10 +23,10 @@ var (
 		Annotations: annotations.New(
 			&v2.SkipEntitlementsAndGrants{},
 			capabilityPermissions(
-				"settings.users",              // sync user list
-				"account-info.security.read",  // last login
-				"crm.objects.users.read",      // user status (optional, --user-status flag)
-				"settings.users.write",        // invite, delete, disable action
+				"settings.users",             // sync user list
+				"account-info.security.read", // last login
+				"crm.objects.users.read",     // user status (optional, --user-status flag)
+				"settings.users.write",       // invite, delete, disable action
 			),
 		),
 	}
@@ -38,9 +38,9 @@ var (
 		},
 		Annotations: annotations.New(
 			capabilityPermissions(
-				"settings.users.teams", // sync team list
-				"settings.users",       // sync team members
-				"settings.users.write", // grant/revoke team membership
+				"settings.users.teams",       // sync team list
+				"settings.users",             // sync team members
+				"settings.users.teams.write", // grant/revoke team membership
 			),
 		),
 	}
