@@ -200,7 +200,7 @@ func (t *teamResourceType) Grant(ctx context.Context, principal *v2.Resource, en
 	userID := principal.Id.Resource
 
 	// The Teams API accepts duplicate adds, so check first to report GrantAlreadyExists.
-	user, _, err := t.client.GetUser(ctx, userID)
+	user, _, err := t.client.GetUserUncached(ctx, userID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("hubspot-connector: failed to get user: %w", err)
 	}
@@ -257,7 +257,7 @@ func (t *teamResourceType) Revoke(ctx context.Context, grant *v2.Grant) (annotat
 	userID := principal.Id.Resource
 
 	// The Teams API accepts removing a missing membership, so check first to report GrantAlreadyRevoked.
-	user, _, err := t.client.GetUser(ctx, userID)
+	user, _, err := t.client.GetUserUncached(ctx, userID)
 	if err != nil {
 		// A deleted user holds no memberships; Delete and Revoke can run in either order.
 		if status.Code(err) == codes.NotFound {

@@ -163,7 +163,7 @@ func (r *roleResourceType) Grant(ctx context.Context, principal *v2.Resource, en
 		return nil, nil, fmt.Errorf("hubspot-connector: super admin role can not be provisioned via API")
 	}
 
-	user, _, err := r.client.GetUser(ctx, principal.Id.Resource)
+	user, _, err := r.client.GetUserUncached(ctx, principal.Id.Resource)
 	if err != nil {
 		return nil, nil, fmt.Errorf("hubspot-connector: failed to get user: %w", err)
 	}
@@ -216,7 +216,7 @@ func (r *roleResourceType) Revoke(ctx context.Context, grant *v2.Grant) (annotat
 		return nil, fmt.Errorf("hubspot-connector: super admin role can not be revoked via API")
 	}
 
-	user, _, err := r.client.GetUser(ctx, principal.Id.Resource)
+	user, _, err := r.client.GetUserUncached(ctx, principal.Id.Resource)
 	if err != nil {
 		// A deleted user holds no roles; Delete and Revoke can run in either order.
 		if status.Code(err) == codes.NotFound {

@@ -94,12 +94,20 @@ type addTeamMemberPayload struct {
 	Type   TeamMemberType `json:"type"`
 }
 
-// ErrorResponse is the error body HubSpot returns on failed requests. Only the category
-// and correlation ID are decoded: HubSpot's free-text message can contain user details
-// such as email addresses, so it is kept out of connector errors.
+// ErrorResponse is the error body HubSpot returns on failed requests. Only the fixed codes
+// (category, subCategory, errors[].code) and the correlation ID are decoded: HubSpot's
+// free-text messages and context can contain user details such as email addresses, so
+// they are kept out of connector errors.
 type ErrorResponse struct {
-	Category      string `json:"category"`
-	CorrelationID string `json:"correlationId"`
+	Category      string        `json:"category"`
+	SubCategory   string        `json:"subCategory"`
+	Errors        []ErrorDetail `json:"errors"`
+	CorrelationID string        `json:"correlationId"`
+}
+
+// ErrorDetail is one entry of an error body's errors list. Only its code is decoded.
+type ErrorDetail struct {
+	Code string `json:"code"`
 }
 
 // Message implements uhttp.ErrorResponse. The correlation ID lets HubSpot support look up the failed request.
@@ -107,6 +115,18 @@ func (e *ErrorResponse) Message() string {
 	var parts []string
 	if e.Category != "" {
 		parts = append(parts, "category: "+e.Category)
+	}
+	if e.SubCategory != "" {
+		parts = append(parts, "subCategory: "+e.SubCategory)
+	}
+	var errorCodes []string
+	for _, d := range e.Errors {
+		if d.Code != "" {
+			errorCodes = append(errorCodes, d.Code)
+		}
+	}
+	if len(errorCodes) > 0 {
+		parts = append(parts, "errors: "+strings.Join(errorCodes, ", "))
 	}
 	if e.CorrelationID != "" {
 		parts = append(parts, "correlationId: "+e.CorrelationID)

@@ -143,7 +143,7 @@
         ],
         "summary": "Invite a user to the portal",
         "description": "Invite a user to the portal",
-        "x-baton-client": "pkg/hubspot/client.go:333",
+        "x-baton-client": "pkg/hubspot/client.go:339",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03",
@@ -214,7 +214,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:207",
+        "x-baton-client": "pkg/hubspot/client.go:218",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03/{userId}",
@@ -293,7 +293,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:239",
+        "x-baton-client": "pkg/hubspot/client.go:245",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03/{userId}",
@@ -356,7 +356,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:313",
+        "x-baton-client": "pkg/hubspot/client.go:319",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03/{userId}",
@@ -439,7 +439,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:223",
+        "x-baton-client": "pkg/hubspot/client.go:229",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/75360/version/2026-03",
           "path": "/settings/users/2026-03/roles",
@@ -566,7 +566,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:347",
+        "x-baton-client": "pkg/hubspot/client.go:353",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/22116/version/3",
           "path": "/account-info/v3/activity/login",
@@ -615,7 +615,7 @@
         "x-hubspot-user-level-auth": {
           "internalOnly": false
         },
-        "x-baton-client": "pkg/hubspot/client.go:292",
+        "x-baton-client": "pkg/hubspot/client.go:298",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/22192/version/3",
           "path": "/crm/v3/objects/users/search",
@@ -676,7 +676,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:260",
+        "x-baton-client": "pkg/hubspot/client.go:266",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/183672/version/2026-09",
           "accessedAt": "2026-12-03",
@@ -747,7 +747,7 @@
             ]
           }
         ],
-        "x-baton-client": "pkg/hubspot/client.go:275",
+        "x-baton-client": "pkg/hubspot/client.go:281",
         "x-baton-source": {
           "url": "https://api.hubspot.com/public/api/spec/v2/specs/release/183672/version/2026-09",
           "accessedAt": "2026-12-03",

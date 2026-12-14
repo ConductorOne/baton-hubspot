@@ -19,7 +19,7 @@ sidebarTitle: "HubSpot"
 
 ## Provisioning
 
-C1 can provision access in HubSpot using this connector. Provisioning requires the `settings.users.write` scope on the service key, plus `settings.users.teams.write` to manage team membership (see the credentials steps below). The connector must also run with provisioning enabled (`BATON_PROVISIONING=true` when self-hosted).
+C1 can provision access in HubSpot using this connector. Provisioning requires the `settings.users.write` scope on the service key to manage users and roles, and `settings.users.teams.write` to manage team membership (see the credentials steps below). The connector must also run with provisioning enabled (`BATON_PROVISIONING=true` when self-hosted).
 
 | Operation | Supported | Notes |
 | :--- | :--- | :--- |
@@ -74,7 +74,7 @@ Add the following scopes:
   - `oauth`
 </Step>
 <Step>
-**Optional.** If you want to use C1 to provision users (invite, deactivate) or manage role membership, add `settings.users.write`. To manage team membership, also add `settings.users.teams.write`.
+**Optional.** If you want to use C1 to provision users (invite, deactivate) or manage role membership, add `settings.users.write`. To manage team membership, add `settings.users.teams.write`.
 </Step>
 <Step>
 **Optional.** To sync user status, add the `crm.objects.users.read` scope.

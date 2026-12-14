@@ -201,15 +201,21 @@ func (c *Client) GetAccount(ctx context.Context) (Account, annotations.Annotatio
 	return accountResponse, annos, nil
 }
 
-// GetUser returns information about a single user.
+// GetUser returns information about a single user. The response may come from the HTTP cache.
 func (c *Client) GetUser(ctx context.Context, userId string) (User, annotations.Annotations, error) {
+	return c.getUser(ctx, userId)
+}
+
+// GetUserUncached returns a single user read directly from HubSpot, skipping the HTTP cache.
+// Grant and revoke decide what to change from the user's current roles and teams, and a
+// cached read can predate an earlier grant or revoke on the same user.
+func (c *Client) GetUserUncached(ctx context.Context, userId string) (User, annotations.Annotations, error) {
+	return c.getUser(ctx, userId, uhttp.WithNoCache())
+}
+
+func (c *Client) getUser(ctx context.Context, userId string, reqOptions ...uhttp.RequestOption) (User, annotations.Annotations, error) {
 	var userResponse User
-	annos, err := c.get(
-		ctx,
-		c.userURL(userId),
-		&userResponse,
-		nil,
-	)
+	annos, err := c.doRequest(ctx, c.userURL(userId), http.MethodGet, nil, &userResponse, nil, reqOptions...)
 	if err != nil {
 		return User{}, nil, err
 	}
@@ -386,6 +392,7 @@ func (c *Client) doRequest(
 	data interface{},
 	resourceResponse interface{},
 	queryParams url.Values,
+	extraReqOptions ...uhttp.RequestOption,
 ) (annotations.Annotations, error) {
 	parsedURL, err := url.Parse(urlAddress)
 	if err != nil {
@@ -403,6 +410,7 @@ func (c *Client) doRequest(
 	if data != nil {
 		reqOptions = append(reqOptions, uhttp.WithJSONBody(data))
 	}
+	reqOptions = append(reqOptions, extraReqOptions...)
 
 	req, err := c.NewRequest(ctx, method, parsedURL, reqOptions...)
 	if err != nil {
