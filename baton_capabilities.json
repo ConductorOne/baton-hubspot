@@ -81,7 +81,7 @@
                 "permission": "settings.users"
               },
               {
-                "permission": "settings.users.write"
+                "permission": "settings.users.teams.write"
               }
             ]
           }
@@ -100,7 +100,7 @@
             "permission": "settings.users"
           },
           {
-            "permission": "settings.users.write"
+            "permission": "settings.users.teams.write"
           }
         ]
       }
